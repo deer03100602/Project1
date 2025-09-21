@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>แดชบอร์ดข้อมูลลูกค้า</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+            color: #1f2937;
+        }
+        .container {
+            max-width: 1280px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+        .card {
+            background-color: #ffffff;
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            padding: 1.5rem;
+        }
+        .table-container {
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            padding: 0.75rem;
+            text-align: left;
+            border-bottom: 1px solid #e5e7eb;
+            white-space: nowrap;
+        }
+        th {
+            background-color: #f9fafb;
+            font-weight: 600;
+            color: #4b5563;
+        }
+        tr:hover {
+            background-color: #f3f4f6;
+        }
+    </style>
+</head>
+<body class="bg-gray-100">
+
+<div class="container py-8">
+    <div class="bg-white p-6 rounded-2xl shadow-lg mb-8 text-center">
+        <h1 class="text-3xl font-bold text-gray-800 mb-2">แดชบอร์ดข้อมูลพฤติกรรมลูกค้า</h1>
+        <p class="text-gray-600 mb-4">วิเคราะห์ข้อมูลเชิงลึกเกี่ยวกับพฤติกรรมและแนวโน้มของลูกค้า</p>
+        <label for="csvFile" class="inline-block bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded-full cursor-pointer transition-colors duration-200">
+            อัปโหลดไฟล์ CSV
+        </label>
+        <input type="file" id="csvFile" accept=".csv" class="hidden">
+        <p id="fileName" class="text-sm text-gray-500 mt-2 hidden"></p>
+        <p id="errorMessage" class="text-sm text-red-500 mt-2 hidden"></p>
+    </div>
+
+    <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+        <!-- การ์ดจำนวนผู้ใช้งาน -->
+        <div class="card p-6 bg-blue-100 border-l-4 border-blue-500">
+            <h2 class="text-lg font-medium text-gray-700">จำนวนผู้ใช้งานทั้งหมด</h2>
+            <p id="totalUsers" class="text-4xl font-bold text-blue-600 mt-2">0</p>
+        </div>
+        <!-- การ์ดคะแนนความพึงพอใจเฉลี่ย -->
+        <div class="card p-6 bg-green-100 border-l-4 border-green-500">
+            <h2 class="text-lg font-medium text-gray-700">คะแนนความพึงพอใจเฉลี่ย</h2>
+            <p id="avgSatisfaction" class="text-4xl font-bold text-green-600 mt-2">0</p>
+        </div>
+        <!-- การ์ดคะแนนความน่าจะแนะนำเฉลี่ย -->
+        <div class="card p-6 bg-yellow-100 border-l-4 border-yellow-500">
+            <h2 class="text-lg font-medium text-gray-700">ความน่าจะแนะนำเฉลี่ย</h2>
+            <p id="avgRecommendation" class="text-4xl font-bold text-yellow-600 mt-2">0</p>
+        </div>
+    </div>
+    
+    <!-- กราฟ -->
+    <div class="grid lg:grid-cols-2 gap-6 mb-8">
+        <div class="card p-6">
+            <h2 class="text-xl font-semibold mb-4">จำนวนผู้ใช้งานในแต่ละแพลตฟอร์ม</h2>
+            <canvas id="platformChart"></canvas>
+        </div>
+        <div class="card p-6">
+            <h2 class="text-xl font-semibold mb-4">ค่าใช้จ่ายเฉลี่ยตามแพลตฟอร์ม</h2>
+            <canvas id="spendingChart"></canvas>
+        </div>
+    </div>
+
+    <!-- ตารางข้อมูล -->
+    <div class="card p-6">
+        <div class="flex flex-col md:flex-row md:items-center justify-between mb-4">
+            <h2 class="text-xl font-semibold mb-2 md:mb-0">ข้อมูลลูกค้าทั้งหมด</h2>
+            <input type="text" id="searchInput" placeholder="ค้นหาข้อมูล..." class="w-full md:w-auto px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+        <div class="table-container">
+            <table class="w-full text-sm text-gray-500">
+                <thead class="text-xs text-gray-700 uppercase bg-gray-50">
+                    <tr>
+                        <th scope="col" class="py-3 px-6">ID</th>
+                        <th scope="col" class="py-3 px-6">อายุ</th>
+                        <th scope="col" class="py-3 px-6">เพศ</th>
+                        <th scope="col" class="py-3 px-6">แพลตฟอร์ม</th>
+                        <th scope="col" class="py-3 px-6">ค่าใช้จ่ายเฉลี่ย</th>
+                        <th scope="col" class="py-3 px-6">คะแนนความพึงพอใจ</th>
+                        <th scope="col" class="py-3 px-6">ความน่าจะแนะนำ</th>
+                    </tr>
+                </thead>
+                <tbody id="dataTableBody">
+                    <!-- Data will be inserted here by JavaScript -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    let myCharts = []; // Global array to store chart instances
+
+    // Function to parse CSV data
+    function parseCSV(csv) {
+        const lines = csv.trim().split('\n');
+        const headers = lines[0].split(',').map(header => header.trim()); // Trim headers to remove whitespace
+        return lines.slice(1).map(line => {
+            const values = line.split(',');
+            if (values.length !== headers.length) {
+                // Skip malformed lines
+                return null;
+            }
+            return headers.reduce((obj, header, index) => {
+                const value = values[index].trim();
+                obj[header] = isNaN(value) ? value : parseFloat(value);
+                return obj;
+            }, {});
+        }).filter(item => item !== null);
+    }
+
+    // Function to process and render data
+    function processAndRender(data) {
+        // Clear previous charts
+        myCharts.forEach(chart => chart.destroy());
+        myCharts = [];
+        
+        if (data.length === 0) {
+            document.getElementById('totalUsers').textContent = 0;
+            document.getElementById('avgSatisfaction').textContent = 0;
+            document.getElementById('avgRecommendation').textContent = 0;
+            document.getElementById('dataTableBody').innerHTML = '<tr><td colspan="7" class="text-center py-4">ไม่พบข้อมูล</td></tr>';
+            return;
+        }
+
+        // Card data
+        const totalUsers = data.length;
+        const avgSatisfaction = (data.reduce((sum, item) => sum + (item.satisfaction_score || 0), 0) / totalUsers).toFixed(2);
+        const avgRecommendation = (data.reduce((sum, item) => sum + (item.recommendation_likelihood || 0), 0) / totalUsers).toFixed(2);
+        
+        document.getElementById('totalUsers').textContent = totalUsers;
+        document.getElementById('avgSatisfaction').textContent = avgSatisfaction;
+        document.getElementById('avgRecommendation').textContent = avgRecommendation;
+
+        // Platform chart
+        const platformCounts = data.reduce((acc, item) => {
+            const platform = item.preferred_platform;
+            if (platform) {
+                acc[platform] = (acc[platform] || 0) + 1;
+            }
+            return acc;
+        }, {});
+
+        const platformLabels = Object.keys(platformCounts);
+        const platformData = Object.values(platformCounts);
+        
+        const platformChart = new Chart(document.getElementById('platformChart'), {
+            type: 'bar',
+            data: {
+                labels: platformLabels,
+                datasets: [{
+                    label: 'จำนวนผู้ใช้งาน',
+                    data: platformData,
+                    backgroundColor: 'rgba(59, 130, 246, 0.6)',
+                    borderColor: 'rgba(59, 130, 246, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            precision: 0
+                        }
+                    }
+                }
+            }
+        });
+        myCharts.push(platformChart);
+
+        // Spending chart
+        const platformSpending = data.reduce((acc, item) => {
+            const platform = item.preferred_platform;
+            const spending = item.avg_spending;
+            if (platform && typeof spending === 'number') {
+                if (!acc[platform]) {
+                    acc[platform] = { total: 0, count: 0 };
+                }
+                acc[platform].total += spending;
+                acc[platform].count++;
+            }
+            return acc;
+        }, {});
+
+        const spendingLabels = Object.keys(platformSpending);
+        const spendingData = spendingLabels.map(label => {
+            const { total, count } = platformSpending[label];
+            return (total / count).toFixed(2);
+        });
+        
+        const spendingChart = new Chart(document.getElementById('spendingChart'), {
+            type: 'bar',
+            data: {
+                labels: spendingLabels,
+                datasets: [{
+                    label: 'ค่าใช้จ่ายเฉลี่ย',
+                    data: spendingData,
+                    backgroundColor: 'rgba(16, 185, 129, 0.6)',
+                    borderColor: 'rgba(16, 185, 129, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y: {
+                        beginAtZero: true
+                    }
+                }
+            }
+        });
+        myCharts.push(spendingChart);
+
+        // Render table
+        const dataTableBody = document.getElementById('dataTableBody');
+        dataTableBody.innerHTML = '';
+        data.forEach(item => {
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td class="py-3 px-6">${item.customer_id || '-'}</td>
+                <td class="py-3 px-6">${item.age || '-'}</td>
+                <td class="py-3 px-6">${item.gender || '-'}</td>
+                <td class="py-3 px-6">${item.preferred_platform || '-'}</td>
+                <td class="py-3 px-6">${item.avg_spending || '-'}</td>
+                <td class="py-3 px-6">${item.satisfaction_score || '-'}</td>
+                <td class="py-3 px-6">${item.recommendation_likelihood || '-'}</td>
+            `;
+            dataTableBody.appendChild(row);
+        });
+    }
+
+    // Function to filter table
+    function filterTable(event) {
+        const filterText = event.target.value.toLowerCase();
+        const rows = document.getElementById('dataTableBody').getElementsByTagName('tr');
+        Array.from(rows).forEach(row => {
+            const cells = row.getElementsByTagName('td');
+            let found = false;
+            Array.from(cells).forEach(cell => {
+                if (cell.textContent.toLowerCase().includes(filterText)) {
+                    found = true;
+                }
+            });
+            row.style.display = found ? '' : 'none';
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const csvFile = document.getElementById('csvFile');
+        const fileNameDisplay = document.getElementById('fileName');
+        const errorMessageDisplay = document.getElementById('errorMessage');
+
+        csvFile.addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            if (!file) {
+                return;
+            }
+            
+            fileNameDisplay.textContent = `ไฟล์ที่เลือก: ${file.name}`;
+            fileNameDisplay.classList.remove('hidden');
+            errorMessageDisplay.classList.add('hidden');
+            
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const parsedData = parseCSV(e.target.result);
+                    processAndRender(parsedData);
+                } catch (error) {
+                    console.error('Error parsing CSV:', error);
+                    errorMessageDisplay.textContent = 'ไม่สามารถประมวลผลไฟล์ได้ กรุณาตรวจสอบว่าเป็นไฟล์ CSV ที่ถูกต้อง';
+                    errorMessageDisplay.classList.remove('hidden');
+                    // Reset dashboard on error
+                    processAndRender([]);
+                }
+            };
+            reader.readAsText(file);
+        });
+
+        const searchInput = document.getElementById('searchInput');
+        searchInput.addEventListener('keyup', filterTable);
+    });
+</script>
+
+</body>
+</html>
